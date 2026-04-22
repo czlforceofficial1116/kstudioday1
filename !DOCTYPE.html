@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Console</title>
+<style>
+  :root {
+    --bg-color: #000000;
+    --card-bg: rgba(28, 28, 30, 0.65);
+    --text-primary: #f5f5f7;
+    --text-secondary: #86868b;
+    --accent-student: #E5E5EA;   
+    --accent-brand: #D4AF37;     
+    --accent-esports: #FF2D55;   
+    --accent-private: #0A84FF;   
+  }
+  body {
+    margin: 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif;
+    background-color: var(--bg-color); color: var(--text-primary);
+    -webkit-font-smoothing: antialiased; padding: 20px; padding-top: 40px; overflow-x: hidden;
+  }
+  
+  .header { display: flex; justify-content: space-between; align-items: center; max-width: 1024px; margin: 0 auto 20px auto; }
+  .header h1 { font-size: 32px; font-weight: 600; margin: 0; letter-spacing: -0.5px;}
+  .add-btn { background: var(--text-primary); color: var(--bg-color); border: none; padding: 10px 18px; border-radius: 20px; font-size: 15px; font-weight: 600; cursor: pointer; box-shadow: 0 4px 14px rgba(255,255,255,0.1); }
+  .add-btn:active { transform: scale(0.95); }
+
+  .calendar-controls { display: flex; align-items: center; max-width: 1024px; margin: 0 auto 30px auto; gap: 15px; }
+  .month-picker-wrapper { position: relative; flex-shrink: 0; cursor: pointer; }
+  .month-picker-label { background: #1c1c1e; padding: 12px 18px; border-radius: 16px; font-size: 16px; font-weight: 600; color: var(--text-primary); border: 1px solid rgba(255,255,255,0.1); display: flex; align-items: center; gap: 8px; pointer-events: none; }
+  .month-picker-wrapper input[type="month"] { position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0.01; z-index: 10; cursor: pointer; display: block; }
+
+  .week-strip { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 5px; scrollbar-width: none; -webkit-overflow-scrolling: touch; flex-grow: 1; }
+  .week-strip::-webkit-scrollbar { display: none; }
+  .date-card { min-width: 55px; padding: 12px 8px; border-radius: 16px; background: var(--card-bg); text-align: center; cursor: pointer; border: 1px solid rgba(255,255,255,0.05); transition: all 0.2s ease; }
+  .date-card.active { background: var(--text-primary); color: var(--bg-color); transform: translateY(-2px); box-shadow: 0 4px 12px rgba(255,255,255,0.15);}
+  .date-day { font-size: 11px; font-weight: 600; margin-bottom: 4px; opacity: 0.7;}
+  .date-num { font-size: 18px; font-weight: 700; }
+
+  .tabs { display: flex; justify-content: flex-start; gap: 12px; margin-bottom: 30px; max-width: 1024px; margin-left: auto; margin-right: auto; overflow-x: auto; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab { padding: 8px 20px; border-radius: 20px; background-color: transparent; color: var(--text-secondary); font-size: 15px; font-weight: 500; cursor: pointer; border: 1px solid rgba(255,255,255,0.15); transition: all 0.3s ease; white-space: nowrap;}
+  .tab.active { color: var(--bg-color); background-color: var(--text-primary); border-color: var(--text-primary);}
+
+  .dashboard { display: grid; grid-template-columns: 1fr 2fr; gap: 20px; max-width: 1024px; margin: 0 auto; }
+  .panel { background-color: var(--card-bg); border-radius: 24px; padding: 24px; border: 1px solid rgba(255,255,255,0.05); min-height: 250px;}
+  .panel h2 { font-size: 20px; margin-top: 0; margin-bottom: 20px; font-weight: 600; display: flex; justify-content: space-between; align-items: center;}
+  .panel h2 span { font-size: 14px; font-weight: 400; color: var(--text-secondary); }
+
+  .swipe-container { position: relative; margin-bottom: 14px; border-radius: 16px; overflow: hidden; background: #ff453a; }
+  .calendar-item { position: relative; z-index: 2; padding: 16px; border-radius: 16px; display: flex; align-items: center; background: #1c1c1e; transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); border: 1px solid rgba(255,255,255,0.03); cursor: pointer; }
+  .calendar-item.swiped { transform: translateX(-80px); }
+  .delete-action { position: absolute; top: 0; right: 0; height: 100%; width: 80px; color: white; display: flex; align-items: center; justify-content: center; font-weight: 600; z-index: 1; cursor: pointer; font-size: 14px; }
+  
+  .indicator { width: 4px; height: 28px; border-radius: 2px; margin-right: 14px; }
+  .ind-student { background-color: var(--accent-student); }
+  .ind-brand { background-color: var(--accent-brand); }
+  .ind-esports { background-color: var(--accent-esports); }
+  .ind-private { background-color: var(--accent-private); }
+
+  .task-time { font-size: 14px; font-weight: 600; width: 55px; flex-shrink: 0;}
+  .task-content { display: flex; flex-direction: column; gap: 4px; flex-grow: 1; pointer-events: none;}
+  .task-title { font-size: 16px; font-weight: 500; }
+  .task-desc { font-size: 13px; color: var(--text-secondary); }
+  .empty-state { text-align: center; color: var(--text-secondary); padding: 40px 0; font-size: 14px; }
+
+  .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); backdrop-filter: blur(10px); z-index: 100; justify-content: center; align-items: center; }
+  .modal-overlay.active { display: flex; }
+  .modal-content { background: #1c1c1e; border-radius: 24px; padding: 25px; width: 320px; border: 1px solid rgba(255,255,255,0.1); }
+  .modal-content input, .modal-content select { width: 100%; padding: 12px; margin-bottom: 12px; border-radius: 12px; border: 1px solid #333; background: #000; color: #fff; box-sizing: border-box; font-size: 15px; -webkit-appearance: none; }
+  .modal-actions { display: flex; gap: 10px; justify-content: space-between; margin-top: 15px; }
+  .btn-cancel { background: #333; color: #fff; border: none; padding: 12px 0; border-radius: 12px; cursor: pointer; flex: 1; }
+  .btn-save { background: var(--text-primary); color: #000; border: none; padding: 12px 0; border-radius: 12px; cursor: pointer; flex: 1; font-weight: 600;}
+
+  @media (max-width: 850px) {
+    .dashboard { grid-template-columns: 1fr; gap: 16px; }
+    .header h1 { font-size: 28px; }
+    .calendar-controls { flex-direction: column; align-items: stretch; }
+    body { padding: 15px; padding-top: 30px; }
+  }
+</style>
+</head>
+<body>
+
+  <div class="header">
+    <h1>Console</h1>
+    <button class="add-btn" id="openModalBtn">＋ 新增</button>
+  </div>
+
+  <div class="calendar-controls">
+    <div class="month-picker-wrapper" id="monthWrapper">
+      <div class="month-picker-label" id="monthLabel">📅 2026年 4月 ▾</div>
+      <input type="month" id="monthInput">
+    </div>
+    <div class="week-strip" id="weekStrip"></div>
+  </div>
+  
+  <div class="tabs">
+    <div class="tab active" onclick="filterTasks('all', this)">Overview</div>
+    <div class="tab" onclick="filterTasks('private', this)">Private</div>
+    <div class="tab" onclick="filterTasks('brand', this)">GNM / BST</div>
+    <div class="tab" onclick="filterTasks('esports', this)">CZL FORCE</div>
+    <div class="tab" onclick="filterTasks('student', this)">Student</div>
+  </div>
+  
+  <div class="dashboard">
+    <div class="panel"><h2>Focus <span>無特定時間</span></h2><div id="focusContainer"></div></div>
+    <div class="panel"><h2>Schedule <span>特定排程</span></h2><div id="calendarContainer"></div></div>
+  </div>
+
+  <div class="modal-overlay" id="taskModal">
+    <div class="modal-content">
+      <h2 id="modalTitle" style="margin-top: 0; margin-bottom: 15px; font-size: 18px;">建立新紀錄</h2>
+      <input type="hidden" id="editTaskId">
+      <input type="text" id="inputTitle" placeholder="標題 (例: 小琉球穿搭準備)" required>
+      <input type="text" id="inputDesc" placeholder="細節 (選填)">
+      <input type="date" id="inputDate" required>
+      <input type="time" id="inputTime" placeholder="時間 (留空則為全日/ Focus)">
+      <select id="inputRole">
+        <option value="private">私人與生活 (靜謐藍)</option>
+        <option value="brand">品牌設計 (奢華金)</option>
+        <option value="esports">戰隊管理 (霓虹紅)</option>
+        <option value="student">學業研究 (極簡白)</option>
+      </select>
+      <div class="modal-actions">
+        <button class="btn-cancel" id="closeModalBtn">取消</button>
+        <button class="btn-save" id="saveTaskBtn">儲存</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+  const tzOffset = (new Date()).getTimezoneOffset() * 60000;
+  const localISOTime = (new Date(Date.now() - tzOffset)).toISOString().slice(0, -1);
+  const todayString = localISOTime.split('T')[0];
+  const currentMonthString = todayString.substring(0, 7);
+
+  const defaultTasks = [
+    { id: 101, title: '小琉球旅行準備', desc: '韓系 Idol 穿搭整理', date: todayString, time: '', role: 'private' },
+    { id: 102, title: '專屬私人時間', desc: '關閉通知，保留個人界線', date: todayString, time: '21:00', role: 'private' },
+    { id: 103, title: 'Minecraft 建築進度', desc: '日系城鎮基底與道路規劃', date: todayString, time: '', role: 'private' },
+    { id: 104, title: 'GNM 品牌系統開發', desc: '自建 HTML 庫存管理後台', date: todayString, time: '', role: 'brand' },
+    { id: 105, title: '蝦皮獨立賣家叫貨', desc: '非工廠，確認客製外盒細節', date: todayString, time: '14:00', role: 'brand' },
+    { id: 106, title: 'CZL FORCE 戰術分析', desc: 'Free Fire 走位覆盤', date: todayString, time: '20:00', role: 'esports' },
+    { id: 107, title: '2026 BTS 專案', desc: 'Apple 學生預算確認', date: todayString, time: '', role: 'student' }
+  ];
+
+  let tasks = JSON.parse(localStorage.getItem('personaTasksConsoleFinal')) || defaultTasks;
+  let currentFilter = 'all';
+  let selectedDate = todayString; 
+  let selectedMonth = currentMonthString; 
+
+  const monthInput = document.getElementById('monthInput');
+  monthInput.value = selectedMonth;
+  updateMonthLabel(selectedMonth);
+
+  document.getElementById('monthWrapper').addEventListener('click', () => {
+    if(typeof monthInput.showPicker === 'function') monthInput.showPicker();
+  });
+
+  monthInput.addEventListener('change', (e) => {
+    selectedMonth = e.target.value; 
+    updateMonthLabel(selectedMonth);
+    selectedDate = `${selectedMonth}-01`;
+    generateDaysForMonth(selectedMonth);
+  });
+
+  function updateMonthLabel(monthStr) {
+    const [year, month] = monthStr.split('-');
+    document.getElementById('monthLabel').innerHTML = `📅 ${year}年 ${parseInt(month, 10)}月 ▾`;
+  }
+
+  function generateDaysForMonth(monthStr) {
+    const strip = document.getElementById('weekStrip');
+    strip.innerHTML = '';
+    const [year, month] = monthStr.split('-');
+    const daysInMonth = new Date(year, month, 0).getDate();
+    const days = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+
+    for (let i = 1; i <= daysInMonth; i++) {
+      let d = new Date(year, month - 1, i);
+      let dString = `${year}-${month}-${i.toString().padStart(2, '0')}`;
+      let isToday = (dString === todayString);
+      
+      let card = document.createElement('div');
+      card.className = `date-card ${dString === selectedDate ? 'active' : ''}`;
+      card.onclick = () => {
+        selectedDate = dString;
+        generateDaysForMonth(selectedMonth); 
+        renderTasks();
+      };
+      
+      card.innerHTML = `<div class="date-day">${isToday ? 'TODAY' : days[d.getDay()]}</div><div class="date-num">${i}</div>`;
+      strip.appendChild(card);
+    }
+    
+    const activeCard = strip.querySelector('.date-card.active');
+    if (activeCard) setTimeout(() => { activeCard.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' }); }, 50);
+    renderTasks();
+  }
+
+  function renderTasks() {
+    const fContainer = document.getElementById('focusContainer');
+    const cContainer = document.getElementById('calendarContainer');
+    fContainer.innerHTML = ''; cContainer.innerHTML = '';
+
+    const filteredTasks = tasks.filter(t => (t.date === selectedDate) && (currentFilter === 'all' || t.role === currentFilter));
+    const sortedTasks = [...filteredTasks].sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+
+    let focusCount = 0; let calendarCount = 0;
+    sortedTasks.forEach(task => {
+      const html = `<div class="swipe-container"><div class="delete-action" onclick="deleteTask(${task.id}, event)">刪除</div><div class="calendar-item" onclick="openEditModal(${task.id})">${task.time ? `<div class="task-time">${task.time}</div>` : ''}<div class="indicator ind-${task.role}"></div><div class="task-content"><div class="task-title">${task.title}</div><div class="task-desc">${task.desc}</div></div></div></div>`;
+      if (task.time) { cContainer.innerHTML += html; calendarCount++; } else { fContainer.innerHTML += html; focusCount++; }
+    });
+
+    if(focusCount === 0) fContainer.innerHTML = '<div class="empty-state">目前無焦點項目</div>';
+    if(calendarCount === 0) cContainer.innerHTML = '<div class="empty-state">目前無排程計畫</div>';
+    attachSwipeEvents();
+  }
+
+  function attachSwipeEvents() {
+    document.querySelectorAll('.calendar-item').forEach(item => {
+      let startX = 0; let isSwiping = false;
+      item.addEventListener('touchstart', e => { startX = e.touches[0].clientX; isSwiping = false; }, {passive: true});
+      item.addEventListener('touchmove', e => { 
+        let moveX = e.touches[0].clientX; 
+        if (Math.abs(startX - moveX) > 10) isSwiping = true;
+        if (startX - moveX > 40) item.classList.add('swiped'); 
+        if (moveX - startX > 30) item.classList.remove('swiped'); 
+      }, {passive: true});
+      item.addEventListener('touchend', e => { if(isSwiping) e.preventDefault(); }); // 防止滑動時觸發點擊
+    });
+  }
+
+  window.filterTasks = function(role, element) { currentFilter = role; document.querySelectorAll('.tab').forEach(t => t.classList.remove('active')); element.classList.add('active'); renderTasks(); }
+  
+  // 修改：打開編輯視窗
+  window.openEditModal = function(id) {
+    const task = tasks.find(t => t.id === id);
+    if(!task) return;
+    document.getElementById('modalTitle').innerText = '編輯紀錄';
+    document.getElementById('editTaskId').value = task.id;
+    document.getElementById('inputTitle').value = task.title;
+    document.getElementById('inputDesc').value = task.desc;
+    document.getElementById('inputDate').value = task.date;
+    document.getElementById('inputTime').value = task.time;
+    document.getElementById('inputRole').value = task.role;
+    document.getElementById('taskModal').classList.add('active');
+  }
+
+  document.getElementById('saveTaskBtn').addEventListener('click', () => {
+    const id = document.getElementById('editTaskId').value;
+    const title = document.getElementById('inputTitle').value; 
+    const date = document.getElementById('inputDate').value;
+    if (!title || !date) return;
+
+    if (id) {
+      // 更新現有任務
+      const index = tasks.findIndex(t => t.id == id);
+      if(index > -1) {
+        tasks[index] = { id: parseInt(id), title, desc: document.getElementById('inputDesc').value, date, time: document.getElementById('inputTime').value, role: document.getElementById('inputRole').value };
+      }
+    } else {
+      // 新增任務
+      tasks.push({ id: Date.now(), title, desc: document.getElementById('inputDesc').value, date, time: document.getElementById('inputTime').value, role: document.getElementById('inputRole').value });
+    }
+    
+    localStorage.setItem('personaTasksConsoleFinal', JSON.stringify(tasks));
+    document.getElementById('taskModal').classList.remove('active');
+    
+    const newTaskMonth = date.substring(0, 7);
+    if (newTaskMonth !== selectedMonth) {
+      selectedMonth = newTaskMonth;
+      monthInput.value = selectedMonth;
+      updateMonthLabel(selectedMonth);
+    }
+    selectedDate = date;
+    generateDaysForMonth(selectedMonth);
+  });
+
+  window.deleteTask = function(id, event) { 
+    if(event) event.stopPropagation();
+    tasks = tasks.filter(t => t.id !== id); 
+    localStorage.setItem('personaTasksConsoleFinal', JSON.stringify(tasks)); 
+    renderTasks(); 
+  };
+  
+  document.getElementById('openModalBtn').addEventListener('click', () => { 
+    document.getElementById('modalTitle').innerText = '建立新紀錄';
+    document.getElementById('editTaskId').value = '';
+    document.getElementById('inputTitle').value = ''; 
+    document.getElementById('inputDesc').value = ''; 
+    document.getElementById('inputDate').value = selectedDate; 
+    document.getElementById('inputTime').value = ''; 
+    document.getElementById('taskModal').classList.add('active'); 
+  });
+  document.getElementById('closeModalBtn').addEventListener('click', () => document.getElementById('taskModal').classList.remove('active'));
+
+  generateDaysForMonth(selectedMonth);
+</script>
+</body>
+</html>
